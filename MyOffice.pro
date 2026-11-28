@@ -12,6 +12,7 @@ INCLUDEPATH += $$PWD
 msvc: QMAKE_CXXFLAGS += /utf-8
 
 RESOURCES += resources/resources.qrc
+    RC_ICONS = logo.ico
 
 include(core/core.pri)
 include(ui/ui.pri)
