@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use MyOffice in your work, please cite it using the metadata below."
+type: software
+title: "MyOffice"
+abstract: >-
+  MyOffice is a native, open-source desktop office suite built with C++17 and
+  Qt 6. It combines a word processor (MyWord), a spreadsheet with a formula
+  engine and charts (MyExcel) and a presentation editor (MyPowerPoint) in a
+  single application.
+version: "0.5.0"
+authors:
+  - given-names: "Arsh"
+    alias: "arshc0der"
+repository-code: "https://github.com/arshc0der/myoffice"
+url: "https://github.com/arshc0der/myoffice"
+license: MIT
+keywords:
+  - office suite
+  - word processor
+  - spreadsheet
+  - presentation
+  - Qt
+  - C++
+  - open source
+  - desktop application

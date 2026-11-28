@@ -1,0 +1,13 @@
+# Code owners are asked to review pull requests that touch these paths.
+# Later rules take precedence. Add reviewers here as the team grows, for example:
+#   /myexcel/   @arshc0der @some-excel-expert
+
+*                   @arshc0der
+/core/              @arshc0der
+/ui/                @arshc0der
+/myword/            @arshc0der
+/myexcel/           @arshc0der
+/myppt/             @arshc0der
+/installer/         @arshc0der
+/docs/              @arshc0der
+/.github/           @arshc0der

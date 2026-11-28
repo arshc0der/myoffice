@@ -1,0 +1,22 @@
+# Groups the auto-generated release notes ("Generate release notes" button).
+changelog:
+  exclude:
+    labels:
+      - ignore-for-release
+  categories:
+    - title: "New features"
+      labels: [enhancement, feature]
+    - title: "Bug fixes"
+      labels: [bug]
+    - title: "MyWord"
+      labels: [myword]
+    - title: "MyExcel"
+      labels: [myexcel]
+    - title: "MyPowerPoint"
+      labels: [mypowerpoint]
+    - title: "Installer and build"
+      labels: [installer, build, ci]
+    - title: "Documentation"
+      labels: [documentation]
+    - title: "Other changes"
+      labels: ["*"]
