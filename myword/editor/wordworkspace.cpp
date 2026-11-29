@@ -140,6 +140,25 @@ void WordWorkspace::buildHome()
     font->addRow({ m_fontBox, m_sizeBox });
     font->addRow({ small(m_bold), small(m_italic), small(m_underline), small(m_strike), m_colorBtn, m_highlightBtn, small(clear) });
 
+    // Text effects & helpers
+    QAction *sup = editAction(tr("Superscript"), QStringLiteral("superscript"));
+    QAction *sub = editAction(tr("Subscript"), QStringLiteral("subscript"));
+    QAction *capsAct = editAction(tr("Change case"), QStringLiteral("case-change"));
+    auto *capsMenu = new QMenu(this);
+    const struct { const char *t; QFont::Capitalization c; } caps[] = { { "UPPERCASE", QFont::AllUppercase }, { "lowercase", QFont::AllLowercase },
+                                                                         { "Capitalize Each Word", QFont::Capitalize }, { "Normal case", QFont::MixedCase } };
+    for (const auto &cp : caps) connect(capsMenu->addAction(tr(cp.t)), &QAction::triggered, this, [this, c = cp.c] { if (auto *d = wordDoc()) d->setCapitalization(c); });
+    QAction *painter = editAction(tr("Format Painter"), QStringLiteral("brush"));
+    QAction *plain = editAction(tr("Paste as plain text"), QStringLiteral("paste-text"));
+    connect(sup, &QAction::triggered, this, [this] { if (auto *d = wordDoc()) d->setVerticalAlign(1); });
+    connect(sub, &QAction::triggered, this, [this] { if (auto *d = wordDoc()) d->setVerticalAlign(2); });
+    connect(painter, &QAction::triggered, this, [this] { if (auto *d = wordDoc()) d->formatPainter(); });
+    connect(plain, &QAction::triggered, this, [this] { if (auto *d = wordDoc()) d->pastePlainText(); });
+    RibbonGroup *fx = page->addGroup(tr("Text tools"));
+    fx->beginColumn();
+    fx->addRow({ small(sup), small(sub), small(capsAct, capsMenu) });
+    fx->addRow({ small(painter), small(plain) });
+
     // Paragraph
     RibbonGroup *para = page->addGroup(tr("Paragraph"));
     m_bullets = editAction(tr("Bullets"), QStringLiteral("list-bullet"), {}, true);
@@ -243,6 +262,13 @@ void WordWorkspace::buildInsert()
     QAction *unlink = editAction(tr("Remove link"), QStringLiteral("unlink"));
     connect(link, &QAction::triggered, this, [this] { if (auto *d = wordDoc()) d->insertLink(); });
     connect(unlink, &QAction::triggered, this, [this] { if (auto *d = wordDoc()) d->removeLink(); });
+    QAction *dt = editAction(tr("Date &\nTime"), QStringLiteral("clock"));
+    QAction *hr = editAction(tr("Horizontal\nLine"), QStringLiteral("hr"));
+    connect(dt, &QAction::triggered, this, [this] { if (auto *d = wordDoc()) d->insertDateTime(); });
+    connect(hr, &QAction::triggered, this, [this] { if (auto *d = wordDoc()) d->insertHorizontalRule(); });
+    RibbonGroup *textg = page->addGroup(tr("Text"));
+    textg->addLarge(dt);
+    textg->addLarge(hr);
     RibbonGroup *links = page->addGroup(tr("Links"));
     links->addLarge(link);
     links->beginColumn();

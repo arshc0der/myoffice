@@ -1,7 +1,9 @@
 #pragma once
 #include <QColor>
 #include <QHash>
+#include <QRect>
 #include <QSet>
+#include <QVector>
 #include <QSize>
 
 #include "myexcel/formula/formula.h"
@@ -22,6 +24,15 @@ struct Cell {
     QString input; // raw text as typed: literal or "=formula"
     CellStyle style;
     bool isEmpty() const { return input.isEmpty() && style.isDefault(); }
+};
+
+// Conditional-format rule: highlights cells of `range` (x = column, y = row) that satisfy the condition.
+struct CondRule {
+    QRect range;
+    int kind = 0; // 0 greater than, 1 less than, 2 equal to, 3 text contains
+    double num = 0;
+    QString text;
+    QColor bg, fg;
 };
 
 CellValue parseLiteral(const QString &input);
@@ -47,6 +58,11 @@ public:
     QString display(int r, int c) const;
     QSize usedExtent() const; // width = columns, height = rows
 
+    void addRule(const CondRule &r) { if (m_rules.size() < 64) m_rules.append(r); }
+    void clearRules() { m_rules.clear(); }
+    bool hasRules() const { return !m_rules.isEmpty(); }
+    bool ruleStyle(int r, int c, QColor *bg, QColor *fg) const;
+
     CellValue cellValue(int r, int c) override { return value(r, c); }
     void rangeValues(int r1, int c1, int r2, int c2, std::vector<CellValue> &out) override;
 
@@ -55,4 +71,5 @@ private:
     mutable QHash<quint64, CellValue> m_cache;
     mutable QSet<quint64> m_evaluating;
     mutable int m_depth = 0;
+    QVector<CondRule> m_rules;
 };

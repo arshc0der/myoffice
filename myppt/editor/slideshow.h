@@ -75,6 +75,9 @@ private:
 
     Deck m_deck;
     int m_index = 0;
+    int m_screen = 0;     // 0 slide, 1 black, 2 white (B / W keys)
+    bool m_laser = false; // L key: laser pointer follows the mouse
+    QPointF m_pointer;
     bool m_ended = false, m_transitioning = false;
     SlideAnimator m_anim;
     QTimer m_autoTimer, m_cursorTimer;

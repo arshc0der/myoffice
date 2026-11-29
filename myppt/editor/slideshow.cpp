@@ -4,6 +4,7 @@
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QRadialGradient>
 #include <QRandomGenerator>
 #include <algorithm>
 
@@ -219,9 +220,20 @@ void SlideShow::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
     p.fillRect(rect(), Qt::black);
+    if (m_screen) { p.fillRect(rect(), m_screen == 1 ? QColor(Qt::black) : QColor(Qt::white)); return; }
     const QRectF t = targetRect();
     if (m_transitioning) { paintTransition(p, t); return; }
     SlidePainter::paintSlide(&p, m_deck.slides.at(m_index), t, &m_anim.progress());
+    if (m_laser) { // laser pointer
+        p.setPen(Qt::NoPen);
+        QRadialGradient g(m_pointer, 20);
+        g.setColorAt(0, QColor(255, 40, 40, 230));
+        g.setColorAt(1, QColor(255, 40, 40, 0));
+        p.setBrush(g);
+        p.drawEllipse(m_pointer, 20, 20);
+        p.setBrush(QColor(255, 60, 60));
+        p.drawEllipse(m_pointer, 4.5, 4.5);
+    }
 }
 
 void SlideShow::paintTransition(QPainter &p, const QRectF &t)
@@ -288,6 +300,9 @@ void SlideShow::keyPressEvent(QKeyEvent *e)
         back(); break;
     case Qt::Key_Home: goTo(0, false); m_anim.finishAll(); break;
     case Qt::Key_End: goTo(int(m_deck.slides.size()) - 1, false); m_anim.finishAll(); break;
+    case Qt::Key_B: m_screen = m_screen == 1 ? 0 : 1; update(); break;
+    case Qt::Key_W: m_screen = m_screen == 2 ? 0 : 2; update(); break;
+    case Qt::Key_L: m_laser = !m_laser; setCursor(m_laser ? Qt::BlankCursor : Qt::ArrowCursor); update(); break;
     case Qt::Key_Escape: case Qt::Key_Q: close(); break;
     default: QWidget::keyPressEvent(e);
     }
@@ -299,8 +314,10 @@ void SlideShow::mousePressEvent(QMouseEvent *e)
     else if (e->button() == Qt::RightButton) back();
 }
 
-void SlideShow::mouseMoveEvent(QMouseEvent *)
+void SlideShow::mouseMoveEvent(QMouseEvent *e)
 {
+    m_pointer = e->position();
+    if (m_laser) { update(); return; }
     setCursor(Qt::ArrowCursor);
     m_cursorTimer.start();
 }

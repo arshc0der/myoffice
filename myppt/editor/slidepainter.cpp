@@ -3,6 +3,8 @@
 #include <QFont>
 #include <QPainter>
 #include <QPen>
+#include <QPolygonF>
+#include <cmath>
 
 namespace SlidePainter {
 namespace {
@@ -17,6 +19,27 @@ void drawBody(QPainter *p, const SlideObject &o)
     case SlideObject::Rect: p->drawRect(r); break;
     case SlideObject::RoundRect: { const qreal rad = qMin(r.width(), r.height()) * 0.16; p->drawRoundedRect(r, rad, rad); break; }
     case SlideObject::Ellipse: p->drawEllipse(r); break;
+    case SlideObject::Triangle: p->drawPolygon(QPolygonF{ QPointF(r.center().x(), r.top()), r.bottomRight(), r.bottomLeft() }); break;
+    case SlideObject::Diamond:
+        p->drawPolygon(QPolygonF{ QPointF(r.center().x(), r.top()), QPointF(r.right(), r.center().y()), QPointF(r.center().x(), r.bottom()), QPointF(r.left(), r.center().y()) });
+        break;
+    case SlideObject::RightArrow: {
+        const qreal head = qMin(r.width() * 0.45, r.height() * 0.9), shaft = r.height() * 0.5, xh = r.right() - head;
+        const qreal y0 = r.center().y() - shaft / 2, y1 = r.center().y() + shaft / 2;
+        p->drawPolygon(QPolygonF{ QPointF(r.left(), y0), QPointF(xh, y0), QPointF(xh, r.top()), QPointF(r.right(), r.center().y()),
+                                  QPointF(xh, r.bottom()), QPointF(xh, y1), QPointF(r.left(), y1) });
+        break;
+    }
+    case SlideObject::Star: {
+        QPolygonF star;
+        const QPointF c = r.center();
+        for (int i = 0; i < 10; ++i) {
+            const qreal a = -M_PI / 2 + i * M_PI / 5, k = (i % 2 == 0) ? 1.0 : 0.42;
+            star << QPointF(c.x() + std::cos(a) * r.width() / 2 * k, c.y() + std::sin(a) * r.height() / 2 * k);
+        }
+        p->drawPolygon(star);
+        break;
+    }
     case SlideObject::Line: p->drawLine(o.flipV ? r.bottomLeft() : r.topLeft(), o.flipV ? r.topRight() : r.bottomRight()); break;
     case SlideObject::Image:
         if (!o.image.isNull()) p->drawImage(r, o.image);

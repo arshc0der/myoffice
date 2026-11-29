@@ -101,3 +101,7 @@ They are plain functions (no `Q_OBJECT`); change the repository URL in one place
 * `NavRail` (`ui/launcher/navrail.*`): painted list with hover/selected states; signals `homeRequested`, `openRequested`, `settingsRequested`, `aboutRequested`.
 * `RecentList`: up to 10 entries with file icon (tinted by app), file name, folder and **Date modified** column; a missing file shows "File not found" and is removed from the list when clicked.
 * `AppCard`: flat 100 px tile; hover mixes the border with the app colour.
+
+## Command search
+
+`CommandSearch` (`ui/widgets/commandsearch.*`) is a `QLineEdit` with a `QCompleter` (contains-match, case-insensitive). `Workspace` places it in the ribbon corner and binds `Alt+Q`. On focus it rebuilds its list from `host->actions()` — every action created with `Workspace::makeAction()` — using the action text with line breaks and `&` removed; disabled actions are skipped. Choosing an entry triggers the action after the popup closes. Commands that exist only inside menus are not searchable unless they are also registered through `makeAction`.

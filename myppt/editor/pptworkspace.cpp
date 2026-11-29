@@ -222,7 +222,8 @@ void PptWorkspace::buildInsert()
     RibbonPage *page = m_ribbon->addPage(tr("Insert"));
     const struct { const char *t, *icon; SlideObject::Type type; } shapes[] = {
         { "Text\nBox", "text-box", SlideObject::Text }, { "Rectangle", "rect", SlideObject::Rect }, { "Rounded\nRectangle", "round-rect", SlideObject::RoundRect },
-        { "Ellipse", "ellipse", SlideObject::Ellipse }, { "Line", "line", SlideObject::Line } };
+        { "Ellipse", "ellipse", SlideObject::Ellipse }, { "Triangle", "shape-triangle", SlideObject::Triangle }, { "Diamond", "shape-diamond", SlideObject::Diamond },
+        { "Arrow", "shape-arrow", SlideObject::RightArrow }, { "Star", "shape-star", SlideObject::Star }, { "Line", "line", SlideObject::Line } };
     RibbonGroup *draw = page->addGroup(tr("Text & shapes"));
     for (const auto &s : shapes) {
         QAction *a = editAction(tr(s.t), QLatin1String(s.icon));

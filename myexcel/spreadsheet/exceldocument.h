@@ -75,6 +75,14 @@ public:
     bool chartVisible() const;
     void exportChartImage();
 
+    // Format
+    void mergeCells(bool merge);
+    void autoFitColumns();
+    void setColumnWidthDialog();
+    void setRowHeightDialog();
+    void addConditionalRule(int kind); // 0 greater, 1 less, 2 equal, 3 text contains
+    void clearConditionalRules();
+
 private:
     struct Page {
         QString name;

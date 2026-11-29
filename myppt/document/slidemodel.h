@@ -41,7 +41,7 @@ struct Animation
 
 struct SlideObject
 {
-    enum Type { Text, Rect, RoundRect, Ellipse, Line, Image };
+    enum Type { Text, Rect, RoundRect, Ellipse, Line, Image, Triangle, Diamond, RightArrow, Star };
 
     int id = 0; // shape id inside a PPTX slide (only meaningful while reading/writing)
     Type type = Rect;
@@ -114,6 +114,10 @@ inline QString objectLabel(const SlideObject &o)
     case SlideObject::Ellipse: return QObject::tr("Ellipse");
     case SlideObject::Line: return QObject::tr("Line");
     case SlideObject::Image: return QObject::tr("Picture");
+    case SlideObject::Triangle: return QObject::tr("Triangle");
+    case SlideObject::Diamond: return QObject::tr("Diamond");
+    case SlideObject::RightArrow: return QObject::tr("Arrow");
+    case SlideObject::Star: return QObject::tr("Star");
     }
     return {};
 }

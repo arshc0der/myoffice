@@ -58,11 +58,18 @@ QVariant SheetModel::data(const QModelIndex &idx, int role) const
             return f;
         }
         return {};
-    case Qt::ForegroundRole:
+    case Qt::ForegroundRole: {
+        QColor ruleBg, ruleFg;
+        if (m_sheet->hasRules() && m_sheet->ruleStyle(r, c, &ruleBg, &ruleFg) && ruleFg.isValid()) return QBrush(ruleFg); // conditional format wins
         if (cell && cell->style.fg.isValid()) return QBrush(cell->style.fg);
         if (cell && m_sheet->value(r, c).isError()) return QBrush(QColor("#C0392B"));
         return {};
-    case Qt::BackgroundRole: return (cell && cell->style.bg.isValid()) ? QVariant(QBrush(cell->style.bg)) : QVariant();
+    }
+    case Qt::BackgroundRole: {
+        QColor ruleBg, ruleFg;
+        if (m_sheet->hasRules() && m_sheet->ruleStyle(r, c, &ruleBg, &ruleFg) && ruleBg.isValid()) return QBrush(ruleBg);
+        return (cell && cell->style.bg.isValid()) ? QVariant(QBrush(cell->style.bg)) : QVariant();
+    }
     default: return {};
     }
 }

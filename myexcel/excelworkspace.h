@@ -25,6 +25,7 @@ private:
     void buildHome();
     void buildInsert();
     void buildFormulas();
+    void buildFormat();
     void buildData();
     void buildView();
     void buildStatusBar();

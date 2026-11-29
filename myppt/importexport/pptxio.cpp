@@ -85,7 +85,8 @@ QString shapeXml(const SlideObject &o, int id, const QString &imageRid)
                               "<p:spPr>%3<a:prstGeom prst=\"line\"><a:avLst/></a:prstGeom>%4</p:spPr></p:cxnSp>")
             .arg(QString::number(id), name, xfrmXml(o), lineXml(o));
     }
-    const char *prst = o.type == SlideObject::RoundRect ? "roundRect" : o.type == SlideObject::Ellipse ? "ellipse" : "rect";
+    const char *prst = o.type == SlideObject::RoundRect ? "roundRect" : o.type == SlideObject::Ellipse ? "ellipse" : o.type == SlideObject::Triangle ? "triangle"
+                     : o.type == SlideObject::Diamond ? "diamond" : o.type == SlideObject::RightArrow ? "rightArrow" : o.type == SlideObject::Star ? "star5" : "rect";
     const bool txBox = o.type == SlideObject::Text;
     const QString anchor = o.valign == 1 ? QStringLiteral("ctr") : o.valign == 2 ? QStringLiteral("b") : QStringLiteral("t");
     return QStringLiteral("<p:sp><p:nvSpPr><p:cNvPr id=\"%1\" name=\"%2\"/><p:cNvSpPr%3/><p:nvPr/></p:nvSpPr>"
@@ -440,10 +441,15 @@ bool parseShape(QXmlStreamReader &x, const QString &kind, qreal sx, qreal sy, co
     if (o.type != SlideObject::Line) {
         if (prst == QLatin1String("roundRect")) o.type = SlideObject::RoundRect;
         else if (prst == QLatin1String("ellipse") || prst == QLatin1String("oval")) o.type = SlideObject::Ellipse;
+        else if (prst == QLatin1String("triangle")) o.type = SlideObject::Triangle;
+        else if (prst == QLatin1String("diamond")) o.type = SlideObject::Diamond;
+        else if (prst == QLatin1String("rightArrow")) o.type = SlideObject::RightArrow;
+        else if (prst == QLatin1String("star5")) o.type = SlideObject::Star;
         else if (prst == QLatin1String("line") || prst.contains(QLatin1String("Connector"))) o.type = SlideObject::Line;
         else if (txBox) o.type = SlideObject::Text;
     }
-    const bool shape = o.type == SlideObject::Rect || o.type == SlideObject::RoundRect || o.type == SlideObject::Ellipse;
+    const bool shape = o.type == SlideObject::Rect || o.type == SlideObject::RoundRect || o.type == SlideObject::Ellipse || o.type == SlideObject::Triangle
+                       || o.type == SlideObject::Diamond || o.type == SlideObject::RightArrow || o.type == SlideObject::Star;
     if (hasStyle && !fillSet && shape) o.fill = QColor("#4472C4");
     if (hasStyle && !lineSet && (shape || o.type == SlideObject::Line)) { o.line = o.type == SlideObject::Line ? QColor("#4472C4") : QColor("#2F5597"); if (o.lineWidth <= 0) o.lineWidth = 1.33; }
     if (o.type == SlideObject::Line && !o.line.isValid()) o.line = QColor(Qt::black);

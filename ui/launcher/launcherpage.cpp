@@ -62,7 +62,7 @@ LauncherPage::LauncherPage(QWidget *parent) : QWidget(parent)
     auto *recent = new RecentList(this);
     connect(recent, &RecentList::openRequested, this, &LauncherPage::openPathRequested);
 
-    m_footer = new QLabel(tr("MyOffice 0.5.0  ·  github.com/arshc0der/myoffice"), this);
+    m_footer = new QLabel(tr("MyOffice 0.6.0  ·  github.com/arshc0der/myoffice"), this);
     m_footer->setFont(theme.uiFont(Design::Type::caption));
 
     auto *content = new QWidget;

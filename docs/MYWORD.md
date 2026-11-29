@@ -77,3 +77,7 @@ Plain text, Markdown (`QTextDocument::toMarkdown/setMarkdown`) and ODT (`QTextDo
 ## Document statistics
 
 `WordWorkspace::showWordCount()` (Review → Document Statistics) reports pages, words, characters (with/without spaces), paragraphs, sentences, **reading time** (200 words/min), average word length, **Flesch reading ease** (heuristic syllable counter) with a plain-language level (Easy / Standard / Fairly difficult / Difficult) and the five most used words (stop-words and words ≤ 3 letters excluded).
+
+## Text tools (0.6)
+
+`WordDocument` additions: `setVerticalAlign(0|1|2)` (normal / superscript / subscript), `setCapitalization(QFont::Capitalization)` (uses `QTextCharFormat::setFontCapitalization`, so text is not rewritten), `insertDateTime()`, `insertHorizontalRule()`, `pastePlainText()` and `formatPainter()` (first call stores `currentCharFormat()`, second call merges it into the selection or the word under the cursor).

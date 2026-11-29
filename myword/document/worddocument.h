@@ -78,6 +78,12 @@ public:
     void insertImage();
     void insertLink();
     void removeLink();
+    void setVerticalAlign(int mode);                  // 0 normal, 1 superscript, 2 subscript
+    void setCapitalization(QFont::Capitalization c);
+    void insertDateTime();
+    void insertHorizontalRule();
+    void pastePlainText();
+    void formatPainter();                              // 1st call copies the format, 2nd call applies it
     void insertPageBreak();
     void tableOp(int op); // 0 row above,1 row below,2 col left,3 col right,4 del row,5 del col,6 merge
     void setPageNumbers(bool on);
@@ -99,4 +105,6 @@ private:
     FindBar *m_find;
     Ruler *m_ruler;
     QTimer m_statsTimer;
+    QTextCharFormat m_painterFormat;
+    bool m_hasPainter = false;
 };

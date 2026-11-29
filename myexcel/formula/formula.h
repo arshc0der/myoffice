@@ -33,7 +33,8 @@ public:
 namespace Formula {
 // Evaluates an expression without the leading '='. Supports + - * / ^ & % comparisons, cell refs,
 // ranges and: SUM AVERAGE MIN MAX COUNT COUNTA IF AND OR NOT ROUND ABS SQRT POWER MOD INT CONCAT
-// CONCATENATE LEFT RIGHT LEN UPPER LOWER TRIM TODAY NOW.
+// CONCATENATE LEFT RIGHT LEN UPPER LOWER TRIM TODAY NOW PI IFERROR ISNUMBER MEDIAN STDEV PRODUCT
+// ROUNDUP ROUNDDOWN COUNTIF SUMIF AVERAGEIF VLOOKUP.
 CellValue evaluate(const QString &expr, CellProvider &provider);
 bool parseRef(const QString &s, int *row, int *col);
 QString colName(int col);

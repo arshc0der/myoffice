@@ -23,6 +23,7 @@ ExcelWorkspace::ExcelWorkspace(QWidget *parent) : Workspace(ApplicationManager::
     buildHome();
     buildInsert();
     buildFormulas();
+    buildFormat();
     buildData();
     buildView();
     buildStatusBar();
@@ -215,9 +216,10 @@ void ExcelWorkspace::buildFormulas()
     page->addGroup(tr("Quick"))->addLarge(sum);
 
     struct Cat { const char *name; QStringList fns; };
-    const Cat cats[] = { { "Math", { "SUM", "AVERAGE", "MIN", "MAX", "ROUND", "ABS", "SQRT", "POWER", "MOD", "INT" } },
-                         { "Statistical", { "COUNT", "COUNTA" } },
-                         { "Logical", { "IF", "AND", "OR", "NOT" } },
+    const Cat cats[] = { { "Math", { "SUM", "AVERAGE", "MIN", "MAX", "ROUND", "ROUNDUP", "ROUNDDOWN", "ABS", "SQRT", "POWER", "MOD", "INT", "PRODUCT", "PI" } },
+                         { "Statistical", { "COUNT", "COUNTA", "COUNTIF", "SUMIF", "AVERAGEIF", "MEDIAN", "STDEV" } },
+                         { "Logical", { "IF", "IFERROR", "AND", "OR", "NOT", "ISNUMBER" } },
+                         { "Lookup", { "VLOOKUP" } },
                          { "Text", { "CONCAT", "LEFT", "RIGHT", "LEN", "UPPER", "LOWER", "TRIM" } },
                          { "Date & Time", { "TODAY", "NOW" } } };
     RibbonGroup *lib = page->addGroup(tr("Function library"));
@@ -228,6 +230,30 @@ void ExcelWorkspace::buildFormulas()
         QAction *a = editAction(tr(c.name), QStringLiteral("function"));
         lib->addLarge(a, menu);
     }
+}
+
+void ExcelWorkspace::buildFormat()
+{
+    RibbonPage *page = m_ribbon->addPage(tr("Format"));
+    auto *mergeMenu = new QMenu(this);
+    connect(mergeMenu->addAction(tr("Merge cells")), &QAction::triggered, this, [this] { if (auto *d = excelDoc()) d->mergeCells(true); });
+    connect(mergeMenu->addAction(tr("Unmerge cells")), &QAction::triggered, this, [this] { if (auto *d = excelDoc()) d->mergeCells(false); });
+    auto *sizeMenu = new QMenu(this);
+    connect(sizeMenu->addAction(tr("AutoFit column width")), &QAction::triggered, this, [this] { if (auto *d = excelDoc()) d->autoFitColumns(); });
+    connect(sizeMenu->addAction(tr("Column width…")), &QAction::triggered, this, [this] { if (auto *d = excelDoc()) d->setColumnWidthDialog(); });
+    connect(sizeMenu->addAction(tr("Row height…")), &QAction::triggered, this, [this] { if (auto *d = excelDoc()) d->setRowHeightDialog(); });
+    RibbonGroup *cells = page->addGroup(tr("Cells"));
+    cells->addLarge(editAction(tr("Merge"), QStringLiteral("merge-cells")), mergeMenu);
+    cells->addLarge(editAction(tr("Size"), QStringLiteral("col-width")), sizeMenu);
+
+    auto *condMenu = new QMenu(this);
+    const struct { const char *t; int kind; } rules[] = { { "Highlight cells greater than…", 0 }, { "Highlight cells less than…", 1 },
+                                                         { "Highlight cells equal to…", 2 }, { "Highlight cells containing text…", 3 } };
+    for (const auto &r : rules)
+        connect(condMenu->addAction(tr(r.t)), &QAction::triggered, this, [this, k = r.kind] { if (auto *d = excelDoc()) d->addConditionalRule(k); });
+    condMenu->addSeparator();
+    connect(condMenu->addAction(tr("Clear rules from sheet")), &QAction::triggered, this, [this] { if (auto *d = excelDoc()) d->clearConditionalRules(); });
+    page->addGroup(tr("Conditional formatting"))->addLarge(editAction(tr("Rules"), QStringLiteral("cond-format")), condMenu);
 }
 
 void ExcelWorkspace::buildData()

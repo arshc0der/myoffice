@@ -82,3 +82,8 @@ Ribbon pages: *File, Home, Insert, Design, Transitions, Animations, Slide Show, 
 ## PPTX (`importexport/pptxio.*`)
 
 `QByteArray PptxIO::write(const Deck&)` and `bool PptxIO::read(bytes, Deck&, QString *error, int *skipped)`. See [FILE_FORMATS.md](FILE_FORMATS.md#pptx).
+
+## Shapes and show tools (0.6)
+
+* `SlideObject::Type` now also has `Triangle`, `Diamond`, `RightArrow`, `Star` (drawn with polygons in `SlidePainter::paintObject`; PPTX presets `triangle`, `diamond`, `rightArrow`, `star5`). New types are **appended** to the enum.
+* During a slide show: `B` toggles a black screen, `W` a white screen, `L` a laser pointer that follows the mouse.

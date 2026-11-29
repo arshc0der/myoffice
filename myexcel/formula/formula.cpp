@@ -2,7 +2,9 @@
 
 #include <QDate>
 #include <QDateTime>
+#include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <memory>
 
 // ------------------------------------------------------------------ CellValue
@@ -290,6 +292,33 @@ bool gather(const Node &f, CellProvider &cp, std::vector<V> &out, V *err)
     return true;
 }
 
+struct Crit { int op = 0; bool numeric = false; double num = 0; QString text; }; // op: 0 =, 1 <>, 2 <, 3 >, 4 <=, 5 >=
+
+Crit parseCriteria(const V &v)
+{
+    Crit c;
+    if (v.type == V::Number || v.type == V::Bool) { c.numeric = true; c.num = v.num; return c; }
+    QString s = v.toText();
+    static const struct { const char *tok; int op; } ops[] = { { "<=", 4 }, { ">=", 5 }, { "<>", 1 }, { "<", 2 }, { ">", 3 }, { "=", 0 } };
+    for (const auto &o : ops)
+        if (s.startsWith(QLatin1String(o.tok))) { c.op = o.op; s = s.mid(int(std::strlen(o.tok))); break; }
+    bool ok = false;
+    const double d = s.trimmed().toDouble(&ok);
+    if (ok) { c.numeric = true; c.num = d; } else c.text = s;
+    return c;
+}
+
+bool critMatches(const V &cell, const Crit &c)
+{
+    if (c.numeric) {
+        if (cell.type != V::Number && cell.type != V::Bool) return c.op == 1;
+        const double x = cell.num;
+        switch (c.op) { case 0: return x == c.num; case 1: return x != c.num; case 2: return x < c.num; case 3: return x > c.num; case 4: return x <= c.num; default: return x >= c.num; }
+    }
+    const int cmp = QString::compare(cell.toText(), c.text, Qt::CaseInsensitive);
+    switch (c.op) { case 0: return cmp == 0; case 1: return cmp != 0; case 2: return cmp < 0; case 3: return cmp > 0; case 4: return cmp <= 0; default: return cmp >= 0; }
+}
+
 V callFunction(const Node &f, CellProvider &cp)
 {
     const QString &name = f.s;
@@ -402,6 +431,89 @@ V callFunction(const Node &f, CellProvider &cp)
         if (name == QLatin1String("UPPER")) return V::str(s.toUpper());
         if (name == QLatin1String("LOWER")) return V::str(s.toLower());
         return V::str(s.simplified());
+    }
+    // ---- extended library: statistics, conditional aggregates, lookup, rounding
+    auto rangeNode = [&](size_t i) -> const Node * { return (i < argc && f.a[i]->k == Node::Range) ? f.a[i].get() : nullptr; };
+    if (name == QLatin1String("PI")) return V::number(M_PI);
+    if (name == QLatin1String("IFERROR")) {
+        if (argc != 2) return bad();
+        V v = eval(*f.a[0], cp);
+        return v.isError() ? eval(*f.a[1], cp) : v;
+    }
+    if (name == QLatin1String("ISNUMBER")) { if (argc != 1) return bad(); return V::boolean(eval(*f.a[0], cp).type == V::Number); }
+    if (name == QLatin1String("MEDIAN") || name == QLatin1String("STDEV") || name == QLatin1String("PRODUCT")) {
+        std::vector<V> vals;
+        if (!gather(f, cp, vals, &err)) return err;
+        std::vector<double> nums;
+        for (const V &v : vals) if (v.type == V::Number) nums.push_back(v.num);
+        if (name == QLatin1String("PRODUCT")) { double p = 1; for (double v : nums) p *= v; return V::number(nums.empty() ? 0 : p); }
+        if (nums.empty()) return V::error(QStringLiteral("#NUM!"));
+        if (name == QLatin1String("MEDIAN")) {
+            std::sort(nums.begin(), nums.end());
+            const size_t n = nums.size();
+            return V::number(n % 2 ? nums[n / 2] : (nums[n / 2 - 1] + nums[n / 2]) / 2.0);
+        }
+        if (nums.size() < 2) return V::error(QStringLiteral("#DIV/0!"));
+        double mean = 0, sq = 0;
+        for (double v : nums) mean += v;
+        mean /= nums.size();
+        for (double v : nums) sq += (v - mean) * (v - mean);
+        return V::number(std::sqrt(sq / (nums.size() - 1)));
+    }
+    if (name == QLatin1String("ROUNDUP") || name == QLatin1String("ROUNDDOWN")) {
+        if (argc != 2) return bad();
+        if (!numArg(0, &x, &err) || !numArg(1, &y, &err)) return err;
+        const double p = std::pow(10.0, std::trunc(y)), scaled = x * p, near = std::round(scaled);
+        const double s = std::fabs(scaled - near) < 1e-9 ? near : scaled; // guard against 2.3*10 = 23.000000000000004
+        const double r = name == QLatin1String("ROUNDUP") ? (s < 0 ? std::floor(s) : std::ceil(s)) : std::trunc(s);
+        return V::number(r / p);
+    }
+    if (name == QLatin1String("COUNTIF") || name == QLatin1String("SUMIF") || name == QLatin1String("AVERAGEIF")) {
+        const bool counting = name == QLatin1String("COUNTIF");
+        const Node *rg = rangeNode(0);
+        if (!rg || argc < 2 || argc > (counting ? 2u : 3u)) return bad();
+        V cv = eval(*f.a[1], cp);
+        if (cv.isError()) return cv;
+        const Crit crit = parseCriteria(cv);
+        const Node *sr = counting ? nullptr : (argc == 3 ? rangeNode(2) : rg);
+        if (!counting && !sr) return bad();
+        if (qint64(rg->r2 - rg->r1 + 1) * (rg->c2 - rg->c1 + 1) > 2000000) return bad();
+        double sum = 0;
+        int n = 0;
+        for (int r = rg->r1; r <= rg->r2; ++r)
+            for (int c = rg->c1; c <= rg->c2; ++c) {
+                const V cell = cp.cellValue(r, c);
+                if (cell.isError() || !critMatches(cell, crit)) continue;
+                if (counting) { ++n; continue; }
+                const V sv = cp.cellValue(sr->r1 + (r - rg->r1), sr->c1 + (c - rg->c1));
+                if (sv.type == V::Number) { sum += sv.num; ++n; }
+            }
+        if (counting) return V::number(n);
+        if (name == QLatin1String("SUMIF")) return V::number(sum);
+        return n ? V::number(sum / n) : V::error(QStringLiteral("#DIV/0!"));
+    }
+    if (name == QLatin1String("VLOOKUP")) {
+        const Node *tbl = rangeNode(1);
+        if (!tbl || argc < 3 || argc > 4) return bad();
+        V key = eval(*f.a[0], cp);
+        if (key.isError()) return key;
+        double idx;
+        if (!numArg(2, &idx, &err)) return err;
+        const int col = int(idx) - 1;
+        if (col < 0 || tbl->c1 + col > tbl->c2) return V::error(QStringLiteral("#REF!"));
+        bool approx = true;
+        if (argc == 4) { V a = eval(*f.a[3], cp); bool ok; approx = a.toBool(&ok); if (!ok) return bad(); }
+        int found = -1;
+        for (int r = tbl->r1; r <= tbl->r2; ++r) {
+            const V k = cp.cellValue(r, tbl->c1);
+            if (k.type == V::Empty) continue;
+            const int cmp = compareValues(k, key);
+            if (cmp == 0) { found = r; break; }
+            if (approx && cmp < 0) found = r;   // sorted ascending: last key <= lookup value
+            else if (approx && cmp > 0) break;
+        }
+        if (found < 0) return V::error(QStringLiteral("#N/A"));
+        return cp.cellValue(found, tbl->c1 + col);
     }
     return V::error(QStringLiteral("#NAME?"));
 }

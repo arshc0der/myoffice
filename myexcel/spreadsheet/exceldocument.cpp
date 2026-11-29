@@ -1002,3 +1002,99 @@ bool ExcelDocument::exportPdf(const QString &path, QString *error)
     pa.end();
     return true;
 }
+
+// ------------------------------------------------------------------ format: merge, sizing, conditional rules
+void ExcelDocument::mergeCells(bool merge)
+{
+    Page *p = page();
+    if (!p || m_viewMode) return;
+    const QRect r = selectionRects().value(0);
+    if (r.isEmpty()) return;
+    if (qint64(r.width()) * r.height() > 10000) { emit message(tr("That range is too large to merge."), Toast::Info); return; }
+    if (merge) {
+        if (r.width() * r.height() < 2) { emit message(tr("Select two or more cells to merge."), Toast::Info); return; }
+        p->view->setSpan(r.top(), r.left(), r.height(), r.width());
+        emit message(tr("Cells merged. (Merged cells are not saved in XLSX yet.)"), Toast::Info);
+    } else {
+        for (int row = r.top(); row <= r.bottom(); ++row)
+            for (int col = r.left(); col <= r.right(); ++col)
+                if (p->view->rowSpan(row, col) > 1 || p->view->columnSpan(row, col) > 1) p->view->setSpan(row, col, 1, 1);
+    }
+}
+
+void ExcelDocument::autoFitColumns()
+{
+    Page *p = page();
+    if (!p) return;
+    for (const QRect &r : selectionRects())
+        for (int col = r.left(); col <= r.right() && col < r.left() + 200; ++col) p->view->resizeColumnToContents(col);
+}
+
+void ExcelDocument::setColumnWidthDialog()
+{
+    Page *p = page();
+    if (!p) return;
+    const QModelIndex cur = p->view->currentIndex();
+    const int now = cur.isValid() ? int(p->view->columnWidth(cur.column()) * 100.0 / m_zoom) : 96;
+    bool ok = false;
+    const int px = QInputDialog::getInt(this, tr("Column width"), tr("Width (pixels):"), now, 20, 1000, 1, &ok);
+    if (!ok) return;
+    for (const QRect &r : selectionRects())
+        for (int col = r.left(); col <= r.right() && col < r.left() + 200; ++col) p->view->setColumnWidth(col, qRound(px * m_zoom / 100.0));
+}
+
+void ExcelDocument::setRowHeightDialog()
+{
+    Page *p = page();
+    if (!p) return;
+    const QModelIndex cur = p->view->currentIndex();
+    const int now = cur.isValid() ? int(p->view->rowHeight(cur.row()) * 100.0 / m_zoom) : 24;
+    bool ok = false;
+    const int px = QInputDialog::getInt(this, tr("Row height"), tr("Height (pixels):"), now, 12, 400, 1, &ok);
+    if (!ok) return;
+    for (const QRect &r : selectionRects())
+        for (int row = r.top(); row <= r.bottom() && row < r.top() + 2000; ++row) p->view->setRowHeight(row, qRound(px * m_zoom / 100.0));
+}
+
+void ExcelDocument::addConditionalRule(int kind)
+{
+    Page *p = page();
+    if (!p || m_viewMode) return;
+    const QRect range = selectionRects().value(0);
+    if (range.isEmpty()) return;
+    static const char *titles[] = { "Greater than", "Less than", "Equal to", "Text contains" };
+    bool ok = false;
+    const QString val = QInputDialog::getText(this, tr("Conditional formatting"), tr("%1 — enter a value:").arg(tr(titles[qBound(0, kind, 3)])),
+                                              QLineEdit::Normal, QString(), &ok).trimmed();
+    if (!ok || val.isEmpty()) return;
+    const QStringList styles = { tr("Light red fill with dark red text"), tr("Yellow fill with dark yellow text"),
+                                 tr("Green fill with dark green text"), tr("Light blue fill with dark blue text") };
+    const QString chosen = QInputDialog::getItem(this, tr("Conditional formatting"), tr("Format with:"), styles, 0, false, &ok);
+    if (!ok) return;
+    static const char *fills[] = { "#FFC7CE", "#FFEB9C", "#C6EFCE", "#DDEBF7" }, *fonts[] = { "#9C0006", "#9C5700", "#006100", "#1F4E79" };
+    const int idx = qMax(0, int(styles.indexOf(chosen)));
+
+    CondRule rule;
+    rule.range = range;
+    rule.kind = kind;
+    bool numeric = false;
+    const double d = val.toDouble(&numeric);
+    if (kind <= 1) {
+        if (!numeric) { emit message(tr("Enter a number for this rule."), Toast::Error); return; }
+        rule.num = d;
+    } else if (kind == 2 && numeric) rule.num = d;
+    else rule.text = val;
+    rule.bg = QColor(QLatin1String(fills[idx]));
+    rule.fg = QColor(QLatin1String(fonts[idx]));
+    p->sheet->addRule(rule);
+    p->model->refreshAll();
+    emit message(tr("Rule added to %1:%2. (Conditional formats are not saved in XLSX yet.)").arg(Formula::refName(range.top(), range.left()), Formula::refName(range.bottom(), range.right())), Toast::Success);
+}
+
+void ExcelDocument::clearConditionalRules()
+{
+    Page *p = page();
+    if (!p) return;
+    p->sheet->clearRules();
+    p->model->refreshAll();
+}

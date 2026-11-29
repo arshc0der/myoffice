@@ -8,6 +8,7 @@
 #include <QMessageBox>
 #include <QPainter>
 #include <QSettings>
+#include <QShortcut>
 #include <QVBoxLayout>
 
 #include "core/designtokens.h"
@@ -15,6 +16,7 @@
 #include "core/iconprovider.h"
 #include "core/thememanager.h"
 #include "ui/ribbon/ribbon.h"
+#include "ui/widgets/commandsearch.h"
 #include "ui/widgets/documenttabbar.h"
 #include "ui/widgets/fadestack.h"
 #include "ui/widgets/pillbutton.h"
@@ -61,6 +63,10 @@ Workspace::Workspace(ApplicationManager::AppId id, QWidget *parent) : QWidget(pa
 {
     m_tabs = new DocumentTabBar(this);
     m_ribbon = new Ribbon(this);
+    auto *search = new CommandSearch(this, m_ribbon);
+    m_ribbon->setCornerWidget(search);
+    auto *searchKey = new QShortcut(QKeySequence(QStringLiteral("Alt+Q")), this);
+    connect(searchKey, &QShortcut::activated, search, &CommandSearch::activate);
     m_banner = new ViewBanner(this);
     m_banner->hide();
     m_stack = new FadeStack(this);

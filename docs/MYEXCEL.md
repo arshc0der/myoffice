@@ -101,3 +101,22 @@ The chart is **live**: any `dataChanged` restarts a 180 ms timer that rebuilds t
 ### Statistics
 * `ExcelDocument::selectionStats()` → `SelStats { cells, numeric, sum, min, max }`, shown in the status bar as *Average / Count / Sum*. Huge selections walk only the stored cells.
 * `ExcelDocument::showStatistics()` (Data → Statistics): count, sum, mean, median, min, max, range, sample standard deviation, variance and a histogram (√n bins, 5–12) drawn by `ChartView`.
+
+## Extended function library (0.6)
+
+| Function | Notes |
+|---|---|
+| `COUNTIF(range, criteria)`, `SUMIF(range, criteria, [sum_range])`, `AVERAGEIF(...)` | Criteria are a value or an operator string (`">5"`, `"<=3"`, `"<>x"`, `"=abc"`); text compares case-insensitively. Ranges are iterated positionally (limit 2,000,000 cells). |
+| `VLOOKUP(key, table, col, [approximate])` | Exact match when the 4th argument is `FALSE`; otherwise approximate on an ascending first column (last key ≤ lookup). `#N/A` when nothing matches. |
+| `MEDIAN`, `STDEV` (sample), `PRODUCT` | Ranges expanded, non-numbers ignored. |
+| `IFERROR(value, alt)` | Lazy: `alt` is evaluated only on error. |
+| `ISNUMBER`, `PI` | |
+| `ROUNDUP`, `ROUNDDOWN` | Away from / toward zero, with a guard against floating-point artefacts (2.3×10). |
+
+Helpers live in `formula.cpp`: `parseCriteria()` / `critMatches()` implement the criteria language; `callFunction()` has one `if (name == "...")` branch per function.
+
+## Format tab (0.6)
+
+* **Conditional formatting** — `Sheet` stores up to 64 `CondRule { range, kind, num/text, bg, fg }`; `SheetModel::data()` asks `Sheet::ruleStyle()` for foreground/background roles (a matching rule wins over the cell's own colours). Rules are per sheet, **not undoable and not saved in XLSX yet**.
+* **Merge cells** — uses `QTableView::setSpan()` (not saved in XLSX yet).
+* **AutoFit / column width / row height** — `resizeColumnToContents`, `setColumnWidth`, `setRowHeight`; values are shown in zoom-independent pixels.

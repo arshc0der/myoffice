@@ -1,6 +1,10 @@
 #include "worddocument.h"
 
 #include <QAbstractTextDocumentLayout>
+#include <QApplication>
+#include <QClipboard>
+#include <QDateTime>
+#include <QLocale>
 #include <QDesktopServices>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -520,4 +524,46 @@ bool WordDocument::eventFilter(QObject *o, QEvent *e)
         }
     }
     return DocumentView::eventFilter(o, e);
+}
+
+// ------------------------------------------------------------------ extra editing commands
+void WordDocument::setVerticalAlign(int mode)
+{
+    QTextCharFormat cf;
+    cf.setVerticalAlignment(mode == 1 ? QTextCharFormat::AlignSuperScript : mode == 2 ? QTextCharFormat::AlignSubScript : QTextCharFormat::AlignNormal);
+    m_edit->mergeCurrentCharFormat(cf);
+}
+
+void WordDocument::setCapitalization(QFont::Capitalization c)
+{
+    QTextCharFormat cf;
+    cf.setFontCapitalization(c);
+    m_edit->mergeCurrentCharFormat(cf);
+}
+
+void WordDocument::insertDateTime()
+{
+    m_edit->textCursor().insertText(QLocale().toString(QDateTime::currentDateTime(), QStringLiteral("d MMMM yyyy, h:mm")));
+}
+
+void WordDocument::insertHorizontalRule() { m_edit->textCursor().insertHtml(QStringLiteral("<hr>")); }
+
+void WordDocument::pastePlainText()
+{
+    const QString text = QApplication::clipboard()->text();
+    if (!text.isEmpty()) m_edit->textCursor().insertText(text); // formatting of the clipboard is discarded
+}
+
+void WordDocument::formatPainter()
+{
+    if (!m_hasPainter) {
+        m_painterFormat = m_edit->currentCharFormat();
+        m_hasPainter = true;
+        emit message(tr("Format copied. Select text and click Format Painter again to apply it."), Toast::Info);
+        return;
+    }
+    QTextCursor c = m_edit->textCursor();
+    if (!c.hasSelection()) c.select(QTextCursor::WordUnderCursor);
+    c.mergeCharFormat(m_painterFormat);
+    m_hasPainter = false;
 }

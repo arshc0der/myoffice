@@ -120,3 +120,20 @@ void Sheet::rangeValues(int r1, int c1, int r2, int c2, std::vector<CellValue> &
     std::sort(keys.begin(), keys.end());
     for (quint64 k : keys) out.push_back(value(keyRow(k), keyCol(k)));
 }
+
+bool Sheet::ruleStyle(int r, int c, QColor *bg, QColor *fg) const
+{
+    for (const CondRule &rule : m_rules) {
+        if (!rule.range.contains(c, r)) continue;
+        const CellValue v = value(r, c);
+        bool hit = false;
+        switch (rule.kind) {
+        case 0: hit = v.type == CellValue::Number && v.num > rule.num; break;
+        case 1: hit = v.type == CellValue::Number && v.num < rule.num; break;
+        case 2: hit = rule.text.isEmpty() ? (v.type == CellValue::Number && v.num == rule.num) : v.toText().compare(rule.text, Qt::CaseInsensitive) == 0; break;
+        case 3: hit = !rule.text.isEmpty() && v.toText().contains(rule.text, Qt::CaseInsensitive); break;
+        }
+        if (hit) { *bg = rule.bg; *fg = rule.fg; return true; }
+    }
+    return false;
+}
