@@ -1,16 +1,12 @@
 ; ==========================================================
 ;  MyOffice Windows installer (NSIS 3.x, Modern UI 2)
 ;
-;  Build (from the repository root):
-;    makensis installer\MyOffice.nsi
-;  Options (all optional):
-;    /DPRODUCT_VERSION=0.5.0        must be a.b.c
-;    /DSRC_DIR=..\dist\MyOffice      folder that holds MyOffice.exe + Qt DLLs
-;
-;  All paths below are relative to this file (installer\).
-;  Needs:  assets\setup.bmp  assets\header.bmp  assets\icons\*.ico
-;          ..\logo.ico  ..\LICENSE
-;  See docs/INSTALLER.md.
+;  Put these files in your setup folder (SETUP_DIR below):
+;    logo.ico      installer + uninstaller icon
+;    setup.bmp     164x314  welcome / finish sidebar
+;    header.bmp    150x57   banner on inner pages  (NEW - added)
+;    License.txt   license text
+;    my-office\    your built app (MyOffice.exe + everything next to it)
 ; ==========================================================
 
 Unicode true
@@ -19,15 +15,11 @@ SetCompressor /SOLID lzma
 RequestExecutionLevel admin
 
 ; ---------- Settings (edit only this block) ----------
-!define ASSETS_DIR    "assets"
-!ifndef SRC_DIR
-  !define SRC_DIR     "..\dist\MyOffice"
-!endif
+!define SETUP_DIR     "C:\Users\arsh2\OneDrive\Desktop\myoffice setup"
+!define SRC_DIR       "${SETUP_DIR}\my-office"
 
 !define PRODUCT_NAME      "MyOffice"
-!ifndef PRODUCT_VERSION
-  !define PRODUCT_VERSION "0.5.0"
-!endif
+!define PRODUCT_VERSION   "0.7.0"
 !define PRODUCT_PUBLISHER "Arsh"
 !define PRODUCT_WEB_SITE  "https://github.com/arshc0der/myoffice"
 !define APP_EXE           "MyOffice.exe"
@@ -59,17 +51,17 @@ VIAddVersionKey "FileDescription" "${PRODUCT_NAME} Setup"
 
 ; ---------- Modern UI look ----------
 !define MUI_ABORTWARNING
-!define MUI_ICON   "..\logo.ico"
-!define MUI_UNICON "..\logo.ico"
+!define MUI_ICON   "${SETUP_DIR}\logo.ico"
+!define MUI_UNICON "${SETUP_DIR}\logo.ico"
 
 ; Sidebar on Welcome / Finish pages (164x314, 24-bit BMP)
-!define MUI_WELCOMEFINISHPAGE_BITMAP   "${ASSETS_DIR}\setup.bmp"
-!define MUI_UNWELCOMEFINISHPAGE_BITMAP "${ASSETS_DIR}\setup.bmp"
+!define MUI_WELCOMEFINISHPAGE_BITMAP   "${SETUP_DIR}\setup.bmp"
+!define MUI_UNWELCOMEFINISHPAGE_BITMAP "${SETUP_DIR}\setup.bmp"
 
 ; Banner on the inner pages (150x57, 24-bit BMP)
 !define MUI_HEADERIMAGE
-!define MUI_HEADERIMAGE_BITMAP   "${ASSETS_DIR}\header.bmp"
-!define MUI_HEADERIMAGE_UNBITMAP "${ASSETS_DIR}\header.bmp"
+!define MUI_HEADERIMAGE_BITMAP   "${SETUP_DIR}\header.bmp"
+!define MUI_HEADERIMAGE_UNBITMAP "${SETUP_DIR}\header.bmp"
 !define MUI_HEADERIMAGE_RIGHT
 
 ; Welcome page text
@@ -93,7 +85,7 @@ VIAddVersionKey "FileDescription" "${PRODUCT_NAME} Setup"
 
 ; ---------- Installer pages ----------
 !insertmacro MUI_PAGE_WELCOME
-!insertmacro MUI_PAGE_LICENSE "..\LICENSE"
+!insertmacro MUI_PAGE_LICENSE "${SETUP_DIR}\License.txt"
 !insertmacro MUI_PAGE_COMPONENTS
 ; Always keep the install folder named MyOffice (applies to the next page only)
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE DirLeave
@@ -173,7 +165,7 @@ SectionEnd
 Section "File types and icons (DOCX, XLSX, PPTX, CSV, HTML)" SecAssoc
   ; Copy the file-type icons
   SetOutPath "$INSTDIR\icons"
-  File "${ASSETS_DIR}\icons\*.ico"
+  File "${SETUP_DIR}\icons\*.ico"
   SetOutPath "$INSTDIR"
 
   ; "Open with" support
