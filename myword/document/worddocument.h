@@ -83,7 +83,14 @@ public:
     void insertDateTime();
     void insertHorizontalRule();
     void pastePlainText();
-    void formatPainter();                              // 1st call copies the format, 2nd call applies it
+    void formatPainter();
+    void copyAsMarkdown();
+    void insertSymbol(const QString &symbol);
+    void setParagraphShading(const QColor &c, bool clear = false);
+    void setCellShading(const QColor &c, bool clear = false);
+    void setTypewriter(bool on);
+    bool typewriter() const;
+    void showContextMenu();                              // 1st call copies the format, 2nd call applies it
     void insertPageBreak();
     void tableOp(int op); // 0 row above,1 row below,2 col left,3 col right,4 del row,5 del col,6 merge
     void setPageNumbers(bool on);

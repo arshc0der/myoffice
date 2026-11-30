@@ -19,6 +19,8 @@
 #include <QRegularExpression>
 #include <QPdfWriter>
 #include <QSaveFile>
+#include <QCursor>
+#include <QMenu>
 #include <QSplitter>
 #include <cmath>
 #include <QSettings>
@@ -36,6 +38,7 @@
 #include "myexcel/importexport/csvio.h"
 #include "myexcel/importexport/xlsxio.h"
 #include "ui/widgets/iconbutton.h"
+#include "ui/widgets/menustyle.h"
 #include "ui/widgets/pillbutton.h"
 #include "ui/widgets/toast.h"
 
@@ -165,6 +168,8 @@ ExcelDocument::Page *ExcelDocument::addPage(const QString &name)
     p->view->setShowGrid(m_gridlines);
     p->view->setCornerButtonEnabled(true);
     p->view->installEventFilter(this);
+    p->view->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(p->view, &QWidget::customContextMenuRequested, this, [this] { showContextMenu(); });
     QFont f = p->view->font();
     f.setPointSizeF(10.5 * m_zoom / 100.0);
     p->view->setFont(f);
@@ -1097,4 +1102,42 @@ void ExcelDocument::clearConditionalRules()
     if (!p) return;
     p->sheet->clearRules();
     p->model->refreshAll();
+}
+
+// Custom, themed right-click menu for the grid.
+void ExcelDocument::showContextMenu()
+{
+    QMenu menu(this);
+    MenuStyle::apply(&menu);
+    const bool ro = m_viewMode;
+    auto add = [&](QMenu *m, const QString &icon, const QString &text, bool enabled, const std::function<void()> &fn) {
+        QAction *a = m->addAction(MenuStyle::icon(icon), text);
+        a->setEnabled(enabled);
+        connect(a, &QAction::triggered, this, [fn] { fn(); });
+        return a;
+    };
+    add(&menu, QStringLiteral("cut"), tr("Cut\tCtrl+X"), !ro, [this] { cut(); });
+    add(&menu, QStringLiteral("copy"), tr("Copy\tCtrl+C"), true, [this] { copy(); });
+    add(&menu, QStringLiteral("paste"), tr("Paste\tCtrl+V"), !ro, [this] { paste(); });
+    add(&menu, QStringLiteral("trash"), tr("Clear contents\tDel"), !ro, [this] { clearSelection(); });
+    menu.addSeparator();
+    add(&menu, QStringLiteral("row-below"), tr("Insert rows"), !ro, [this] { insertDelete(true, true); });
+    add(&menu, QStringLiteral("col-right"), tr("Insert columns"), !ro, [this] { insertDelete(false, true); });
+    add(&menu, QStringLiteral("row-delete"), tr("Delete rows"), !ro, [this] { insertDelete(true, false); });
+    add(&menu, QStringLiteral("col-delete"), tr("Delete columns"), !ro, [this] { insertDelete(false, false); });
+    menu.addSeparator();
+    add(&menu, QStringLiteral("sort-az"), tr("Sort A → Z"), !ro, [this] { sortSelection(true); });
+    add(&menu, QStringLiteral("sort-za"), tr("Sort Z → A"), !ro, [this] { sortSelection(false); });
+    add(&menu, QStringLiteral("merge-cells"), tr("Merge cells"), !ro, [this] { mergeCells(true); });
+    add(&menu, QStringLiteral("unmerge"), tr("Unmerge cells"), !ro, [this] { mergeCells(false); });
+    add(&menu, QStringLiteral("col-width"), tr("AutoFit column width"), true, [this] { autoFitColumns(); });
+    menu.addSeparator();
+    QMenu *chart = menu.addMenu(MenuStyle::icon(QStringLiteral("chart-column")), tr("Create chart"));
+    MenuStyle::apply(chart);
+    const struct { const char *t, *i; ChartView::Type type; } kinds[] = { { "Column", "chart-column", ChartView::Column }, { "Line", "chart-line", ChartView::Line },
+        { "Area", "chart-area", ChartView::Area }, { "Pie", "chart-pie", ChartView::Pie }, { "Donut", "chart-donut", ChartView::Donut } };
+    for (const auto &k : kinds) add(chart, QLatin1String(k.i), tr(k.t), true, [this, t = k.type] { showChart(t); });
+    add(&menu, QStringLiteral("stats"), tr("Statistics…"), true, [this] { showStatistics(); });
+    add(&menu, QStringLiteral("find"), tr("Find and replace…"), true, [this] { findReplace(); });
+    menu.exec(QCursor::pos());
 }

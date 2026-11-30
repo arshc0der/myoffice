@@ -4,10 +4,13 @@
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QDoubleSpinBox>
 #include <QFontComboBox>
 #include <QFormLayout>
 #include <QLabel>
 #include <QMessageBox>
+#include <QInputDialog>
+#include <QSettings>
 #include <QSignalBlocker>
 #include <QSlider>
 #include <QHash>
@@ -30,6 +33,7 @@
 
 WordWorkspace::WordWorkspace(QWidget *parent) : Workspace(ApplicationManager::AppId::Word, parent)
 {
+    m_goal = QSettings().value(QStringLiteral("word/goal"), 0).toInt();
     buildFile();
     buildHome();
     buildInsert();
@@ -157,7 +161,9 @@ void WordWorkspace::buildHome()
     RibbonGroup *fx = page->addGroup(tr("Text tools"));
     fx->beginColumn();
     fx->addRow({ small(sup), small(sub), small(capsAct, capsMenu) });
-    fx->addRow({ small(painter), small(plain) });
+    QAction *md = makeAction(tr("Copy as Markdown"), QStringLiteral("code"));
+    connect(md, &QAction::triggered, this, [this] { if (auto *d = wordDoc()) d->copyAsMarkdown(); });
+    fx->addRow({ small(painter), small(plain), small(md) });
 
     // Paragraph
     RibbonGroup *para = page->addGroup(tr("Paragraph"));
@@ -269,6 +275,15 @@ void WordWorkspace::buildInsert()
     RibbonGroup *textg = page->addGroup(tr("Text"));
     textg->addLarge(dt);
     textg->addLarge(hr);
+    auto *symMenu = new QMenu(this);
+    const char *symbols[] = { "©  Copyright", "®  Registered", "™  Trademark", "°  Degree", "±  Plus-minus", "×  Multiply", "÷  Divide", "€  Euro", "£  Pound", "¥  Yen",
+        "§  Section", "¶  Paragraph", "•  Bullet", "…  Ellipsis", "—  Em dash", "–  En dash", "←  Left arrow", "→  Right arrow", "↑  Up arrow", "↓  Down arrow",
+        "≈  Approximately", "≠  Not equal", "≤  Less or equal", "≥  Greater or equal", "∞  Infinity", "√  Square root", "π  Pi", "Ω  Omega" };
+    for (const char *s : symbols) {
+        const QString entry = QString::fromUtf8(s), sym = entry.left(1);
+        connect(symMenu->addAction(entry), &QAction::triggered, this, [this, sym] { if (auto *d = wordDoc()) d->insertSymbol(sym); });
+    }
+    textg->addLarge(editAction(tr("Symbol"), QStringLiteral("hash")), symMenu);
     RibbonGroup *links = page->addGroup(tr("Links"));
     links->addLarge(link);
     links->beginColumn();
@@ -287,6 +302,34 @@ void WordWorkspace::buildLayout()
         connect(marginMenu->addAction(tr(m.name)), &QAction::triggered, this, [this, mm = m.mm] {
             if (auto *d = wordDoc()) { PageSetup ps = d->pageSetup(); ps.marginLeftMm = ps.marginRightMm = ps.marginTopMm = ps.marginBottomMm = mm; d->setPageSetup(ps); d->edit()->document()->setModified(true); }
         });
+    connect(marginMenu->addAction(tr("Custom margins…")), &QAction::triggered, this, [this] {
+        auto *d = wordDoc();
+        if (!d) return;
+        PageSetup ps = d->pageSetup();
+        QDialog dlg(this);
+        dlg.setWindowTitle(tr("Page margins"));
+        auto *form = new QFormLayout(&dlg);
+        auto spin = [&](double mm) { auto *s = new QDoubleSpinBox(&dlg); s->setRange(0, 15); s->setDecimals(2); s->setSingleStep(0.1); s->setSuffix(tr(" cm")); s->setValue(mm / 10.0); return s; };
+        auto *top = spin(ps.marginTopMm), *bottom = spin(ps.marginBottomMm), *left = spin(ps.marginLeftMm), *right = spin(ps.marginRightMm);
+        form->addRow(tr("Top:"), top);
+        form->addRow(tr("Bottom:"), bottom);
+        form->addRow(tr("Left:"), left);
+        form->addRow(tr("Right:"), right);
+        auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
+        form->addRow(bb);
+        connect(bb, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+        connect(bb, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+        if (dlg.exec() != QDialog::Accepted) return;
+        ps.marginTopMm = top->value() * 10; ps.marginBottomMm = bottom->value() * 10;
+        ps.marginLeftMm = left->value() * 10; ps.marginRightMm = right->value() * 10;
+        const double pageW = ps.landscape ? ps.heightMm : ps.widthMm, pageH = ps.landscape ? ps.widthMm : ps.heightMm;
+        if (pageW - ps.marginLeftMm - ps.marginRightMm < 30 || pageH - ps.marginTopMm - ps.marginBottomMm < 30) {
+            QMessageBox::warning(this, tr("Page margins"), tr("The margins leave less than 3 cm for text. Please use smaller margins."));
+            return;
+        }
+        d->setPageSetup(ps);
+        d->edit()->document()->setModified(true);
+    });
     auto *orientMenu = new QMenu(this);
     connect(orientMenu->addAction(tr("Portrait")), &QAction::triggered, this, [this] { if (auto *d = wordDoc()) { PageSetup ps = d->pageSetup(); ps.landscape = false; d->setPageSetup(ps); d->edit()->document()->setModified(true); } });
     connect(orientMenu->addAction(tr("Landscape")), &QAction::triggered, this, [this] { if (auto *d = wordDoc()) { PageSetup ps = d->pageSetup(); ps.landscape = true; d->setPageSetup(ps); d->edit()->document()->setModified(true); } });
@@ -311,6 +354,16 @@ void WordWorkspace::buildLayout()
     para->beginColumn();
     para->addSmall(before, true, beforeMenu);
     para->addSmall(after, true, afterMenu);
+
+    auto *paraShade = new ColorMenu(tr("No shading"), this);
+    connect(paraShade, &ColorMenu::colorPicked, this, [this](const QColor &c) { if (auto *d = wordDoc()) d->setParagraphShading(c); });
+    connect(paraShade, &ColorMenu::noColorPicked, this, [this] { if (auto *d = wordDoc()) d->setParagraphShading(QColor(), true); });
+    auto *cellShade = new ColorMenu(tr("No shading"), this);
+    connect(cellShade, &ColorMenu::colorPicked, this, [this](const QColor &c) { if (auto *d = wordDoc()) d->setCellShading(c); });
+    connect(cellShade, &ColorMenu::noColorPicked, this, [this] { if (auto *d = wordDoc()) d->setCellShading(QColor(), true); });
+    RibbonGroup *shade = page->addGroup(tr("Shading"));
+    shade->addLarge(editAction(tr("Paragraph"), QStringLiteral("fill")), paraShade);
+    shade->addLarge(editAction(tr("Table cell"), QStringLiteral("fill")), cellShade);
 }
 
 // ------------------------------------------------------------------ Review
@@ -405,6 +458,16 @@ void WordWorkspace::buildReview()
     m_viewMode = makeAction(tr("Restrict\nEditing"), QStringLiteral("shield"), {}, true);
     connect(m_viewMode, &QAction::triggered, this, [this](bool on) { if (auto *d = wordDoc()) d->setViewMode(on); });
     page->addGroup(tr("Protect"))->addLarge(m_viewMode);
+    QAction *goal = makeAction(tr("Word\nGoal"), QStringLiteral("stats"));
+    connect(goal, &QAction::triggered, this, [this] {
+        bool ok = false;
+        const int v = QInputDialog::getInt(this, tr("Word goal"), tr("Target number of words (0 = no goal):"), m_goal, 0, 1000000, 50, &ok);
+        if (!ok) return;
+        m_goal = v;
+        QSettings().setValue(QStringLiteral("word/goal"), v);
+        syncStatus();
+    });
+    page->addGroup(tr("Goals"))->addLarge(goal);
 }
 
 // ------------------------------------------------------------------ View
@@ -432,6 +495,14 @@ void WordWorkspace::buildView()
     m_rulerAct->setChecked(true);
     connect(m_rulerAct, &QAction::triggered, this, [this](bool on) { if (auto *d = wordDoc()) d->setRulerVisible(on); });
     page->addGroup(tr("Show"))->addLarge(m_rulerAct);
+    // Writing aids (not available in Microsoft Word)
+    m_typewriterAct = makeAction(tr("Typewriter"), QStringLiteral("align-center"), {}, true);
+    connect(m_typewriterAct, &QAction::triggered, this, [this](bool on) { if (auto *d = wordDoc()) d->setTypewriter(on); });
+    QAction *focus = makeAction(tr("Focus\nMode"), QStringLiteral("fullscreen"), QKeySequence(Qt::Key_F11), true);
+    connect(focus, &QAction::triggered, this, [this](bool on) { setFocusMode(on); });
+    RibbonGroup *aids = page->addGroup(tr("Writing aids"));
+    aids->addLarge(m_typewriterAct);
+    aids->addLarge(focus);
     connect(m_viewMode, &QAction::toggled, mode, &QAction::setChecked);
     connect(mode, &QAction::toggled, m_viewMode, &QAction::setChecked);
 }
@@ -470,7 +541,10 @@ void WordWorkspace::syncStatus()
     if (!d) return;
     const auto s = d->stats();
     m_pageLabel->setText(tr("Page %1 of %2").arg(s.page).arg(s.pages));
-    m_wordsLabel->setText(tr("%1 words").arg(s.words));
+    const int mins = s.words > 0 ? qMax(1, int(std::ceil(s.words / 200.0))) : 0;
+    QString words = m_goal > 0 ? tr("%1 / %2 words  (%3%)").arg(s.words).arg(m_goal).arg(qMin(999, int(100.0 * s.words / m_goal))) : tr("%1 words").arg(s.words);
+    if (mins > 0) words += tr("   ·   %1 min read").arg(mins);
+    m_wordsLabel->setText(words);
     m_modeLabel->setText(d->isViewMode() ? tr("View mode") : tr("Editing"));
     const int z = qRound(d->view()->zoom() * 100);
     QSignalBlocker b(m_zoomSlider);
@@ -494,6 +568,7 @@ void WordWorkspace::syncState()
     set(m_pageNumbers, d->pageSetup().pageNumbers);
     set(m_viewMode, d->isViewMode());
     set(m_rulerAct, d->rulerVisible());
+    set(m_typewriterAct, d->typewriter());
     {
         QSignalBlocker b1(m_fontBox), b2(m_sizeBox), b3(m_styleBox);
         m_fontBox->setCurrentFont(QFont(s.family));

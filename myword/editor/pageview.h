@@ -23,6 +23,8 @@ public:
     int pageCount() const;
     int pageOfCursor() const;
     void ensureCursorVisible();
+    void setTypewriter(bool on) { m_typewriter = on; }
+    bool typewriter() const { return m_typewriter; }
     void focusEditor();
 
 signals:
@@ -42,4 +44,5 @@ private:
     qreal m_zoom = 1.0;
     QRectF m_sheet;
     bool m_inLayout = false;
+    bool m_typewriter = false; // keep the caret line vertically centred while typing
 };

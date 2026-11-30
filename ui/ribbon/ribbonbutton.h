@@ -12,7 +12,7 @@ class RibbonButton : public QWidget
 public:
     enum class Size { Large, Small, SmallIcon };
     RibbonButton(QAction *action, Size size, QWidget *parent = nullptr);
-    void setMenu(QMenu *menu) { m_menu = menu; updateGeometry(); update(); }
+    void setMenu(QMenu *menu);
     void setSplit(bool split) { m_split = split; update(); }
     void setIndicatorColor(const QColor &c) { m_indicator = c; update(); }
     qreal hover() const { return m_hover; }

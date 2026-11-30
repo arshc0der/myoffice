@@ -1,5 +1,9 @@
 #include "ppdocument.h"
 
+#include <QCursor>
+#include <QMenu>
+#include "ui/widgets/menustyle.h"
+
 #include <QApplication>
 #include <QBuffer>
 #include <QClipboard>
@@ -121,6 +125,10 @@ PptDocument::PptDocument(QWidget *parent) : DocumentView(parent)
     connect(m_thumbs, &QListWidget::currentRowChanged, this, [this](int row) { if (!m_rebuilding && row >= 0) setCurrent(row); });
     connect(m_thumbs->model(), &QAbstractItemModel::rowsMoved, this, [this] { scheduleOrderSync(); });
     connect(m_thumbs->model(), &QAbstractItemModel::rowsInserted, this, [this] { if (!m_rebuilding) scheduleOrderSync(); });
+    m_canvas->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_canvas, &QWidget::customContextMenuRequested, this, [this] { showObjectMenu(); });
+    m_thumbs->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_thumbs, &QWidget::customContextMenuRequested, this, [this] { showSlideMenu(); });
     connect(m_animList, &QListWidget::itemClicked, this, [this](QListWidgetItem *it) { m_canvas->setSelected(it->data(Qt::UserRole).toInt()); m_canvas->setFocus(); });
     connect(m_notes, &QPlainTextEdit::textChanged, this, [this] {
         if (m_viewMode || m_rebuilding) return;
@@ -689,4 +697,58 @@ bool PptDocument::exportPdf(const QString &path, QString *error)
     }
     pa.end();
     return true;
+}
+
+// Custom, themed right-click menus --------------------------------------------------------------
+void PptDocument::showObjectMenu()
+{
+    QMenu menu(this);
+    MenuStyle::apply(&menu);
+    const bool ro = m_viewMode, sel = state().hasSel;
+    auto add = [&](QMenu *m, const QString &icon, const QString &text, bool enabled, const std::function<void()> &fn) {
+        QAction *a = m->addAction(MenuStyle::icon(icon), text);
+        a->setEnabled(enabled);
+        connect(a, &QAction::triggered, this, [fn] { fn(); });
+        return a;
+    };
+    add(&menu, QStringLiteral("cut"), tr("Cut\tCtrl+X"), !ro && sel, [this] { cut(); });
+    add(&menu, QStringLiteral("copy"), tr("Copy\tCtrl+C"), sel, [this] { copy(); });
+    add(&menu, QStringLiteral("paste"), tr("Paste\tCtrl+V"), !ro, [this] { paste(); });
+    add(&menu, QStringLiteral("slide-duplicate"), tr("Duplicate\tCtrl+D"), !ro && sel, [this] { duplicateObject(); });
+    add(&menu, QStringLiteral("trash"), tr("Delete\tDel"), !ro && sel, [this] { deleteObject(); });
+    menu.addSeparator();
+    QMenu *arrangeMenu = menu.addMenu(MenuStyle::icon(QStringLiteral("bring-front")), tr("Arrange"));
+    MenuStyle::apply(arrangeMenu);
+    const struct { const char *t; int op; } arr[] = { { "Bring to front", 0 }, { "Send to back", 1 }, { "Bring forward", 2 }, { "Send backward", 3 } };
+    for (const auto &a : arr) add(arrangeMenu, QStringLiteral("bring-front"), tr(a.t), !ro && sel, [this, op = a.op] { arrange(op); });
+    QMenu *alignMenu = menu.addMenu(MenuStyle::icon(QStringLiteral("obj-center")), tr("Align to slide"));
+    MenuStyle::apply(alignMenu);
+    const struct { const char *t, *i; int how; } al[] = { { "Left", "obj-left", 0 }, { "Center", "obj-center", 1 }, { "Right", "obj-right", 2 },
+                                                          { "Top", "obj-top", 3 }, { "Middle", "obj-middle", 4 }, { "Bottom", "obj-bottom", 5 } };
+    for (const auto &a : al) add(alignMenu, QLatin1String(a.i), tr(a.t), !ro && sel, [this, how = a.how] { alignObject(how); });
+    menu.addSeparator();
+    add(&menu, QStringLiteral("slide-new"), tr("New slide\tCtrl+M"), !ro, [this] { newSlide(); });
+    add(&menu, QStringLiteral("play"), tr("Start slide show from here"), true, [this] { startShow(false); });
+    menu.exec(QCursor::pos());
+}
+
+void PptDocument::showSlideMenu()
+{
+    QMenu menu(this);
+    MenuStyle::apply(&menu);
+    const bool ro = m_viewMode;
+    auto add = [&](const QString &icon, const QString &text, bool enabled, const std::function<void()> &fn) {
+        QAction *a = menu.addAction(MenuStyle::icon(icon), text);
+        a->setEnabled(enabled);
+        connect(a, &QAction::triggered, this, [fn] { fn(); });
+    };
+    add(QStringLiteral("slide-new"), tr("New slide"), !ro, [this] { newSlide(); });
+    add(QStringLiteral("slide-duplicate"), tr("Duplicate slide"), !ro, [this] { duplicateSlide(); });
+    add(QStringLiteral("trash"), tr("Delete slide"), !ro, [this] { deleteSlide(); });
+    menu.addSeparator();
+    add(QStringLiteral("forward"), tr("Move slide up"), !ro, [this] { moveSlide(-1); });
+    add(QStringLiteral("backward"), tr("Move slide down"), !ro, [this] { moveSlide(1); });
+    menu.addSeparator();
+    add(QStringLiteral("play"), tr("Start slide show from here"), true, [this] { startShow(false); });
+    menu.exec(QCursor::pos());
 }

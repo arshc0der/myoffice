@@ -6,6 +6,7 @@
 #include "core/designtokens.h"
 #include "core/iconprovider.h"
 #include "core/thememanager.h"
+#include "ui/widgets/menustyle.h"
 
 RibbonButton::RibbonButton(QAction *action, Size size, QWidget *parent)
     : QWidget(parent), m_action(action), m_size(size), m_anim(this, "hover")
@@ -116,4 +117,12 @@ void RibbonButton::paintEvent(QPaintEvent *)
         if (m_size == Size::Small) p.drawText(QRectF(30, 0, width() - 30 - (m_menu ? 12 : 0), height()), Qt::AlignVCenter | Qt::AlignLeft, m_action->text());
         if (m_menu) p.drawPixmap(QPointF(width() - 13, (height() - 10) / 2.0), Icons::pixmap(QStringLiteral("chevron-down"), ink, 10, dpr));
     }
+}
+
+void RibbonButton::setMenu(QMenu *menu)
+{
+    m_menu = menu;
+    MenuStyle::apply(menu);
+    updateGeometry();
+    update();
 }

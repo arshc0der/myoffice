@@ -56,6 +56,8 @@ public:
     // slides
     void newSlide();
     void duplicateSlide();
+    void showObjectMenu();
+    void showSlideMenu();
     void deleteSlide();
     void moveSlide(int delta);
     void setCurrent(int index);

@@ -1,10 +1,10 @@
 #include "commandsearch.h"
 
 #include <QAction>
-#include <QAbstractItemView>
 #include <QCompleter>
 #include <QStringListModel>
 #include <QTimer>
+#include <QAbstractItemView>
 
 #include "core/iconprovider.h"
 #include "core/thememanager.h"

@@ -3,6 +3,10 @@
 #include <QAbstractTextDocumentLayout>
 #include <QApplication>
 #include <QClipboard>
+#include <QCursor>
+#include <QMenu>
+#include <QTextDocumentFragment>
+#include <QTextTableCell>
 #include <QDateTime>
 #include <QLocale>
 #include <QDesktopServices>
@@ -38,6 +42,7 @@
 #include "myword/importexport/docxio.h"
 #include "myword/importexport/htmlio.h"
 #include "myword/importexport/pdfexport.h"
+#include "ui/widgets/menustyle.h"
 #include "ui/widgets/toast.h"
 
 namespace {
@@ -82,6 +87,8 @@ WordDocument::WordDocument(QWidget *parent) : DocumentView(parent)
     m_edit->document()->setDefaultFont(defaultDocFont());
     m_edit->setFont(defaultDocFont());
     m_edit->viewport()->installEventFilter(this);
+    m_edit->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_edit, &QWidget::customContextMenuRequested, this, [this] { showContextMenu(); });
 
     m_statsTimer.setSingleShot(true);
     m_statsTimer.setInterval(300);
@@ -554,6 +561,12 @@ void WordDocument::pastePlainText()
     if (!text.isEmpty()) m_edit->textCursor().insertText(text); // formatting of the clipboard is discarded
 }
 
+void WordDocument::setTypewriter(bool on)
+{
+    if (m_view)
+        m_view->setTypewriter(on);
+}
+
 void WordDocument::formatPainter()
 {
     if (!m_hasPainter) {
@@ -566,4 +579,103 @@ void WordDocument::formatPainter()
     if (!c.hasSelection()) c.select(QTextCursor::WordUnderCursor);
     c.mergeCharFormat(m_painterFormat);
     m_hasPainter = false;
+}
+
+bool WordDocument::typewriter() const { return m_view->typewriter(); }
+
+void WordDocument::copyAsMarkdown()
+{
+    QTextCursor c = m_edit->textCursor();
+    if (!c.hasSelection()) c.select(QTextCursor::Document); // no selection: copy the whole document
+    QTextDocument tmp;
+    QTextCursor tc(&tmp);
+    tc.insertFragment(QTextDocumentFragment(c));
+    QApplication::clipboard()->setText(tmp.toMarkdown());
+    emit message(tr("Copied as Markdown."), Toast::Success);
+}
+
+void WordDocument::insertSymbol(const QString &symbol) { m_edit->textCursor().insertText(symbol); }
+
+void WordDocument::setParagraphShading(const QColor &color, bool clear)
+{
+    QTextBlockFormat bf;
+    bf.setBackground(clear ? QBrush(Qt::NoBrush) : QBrush(color));
+    QTextCursor c = m_edit->textCursor();
+    c.mergeBlockFormat(bf);
+}
+
+void WordDocument::setCellShading(const QColor &color, bool clear)
+{
+    QTextCursor c = m_edit->textCursor();
+    QTextTable *table = c.currentTable();
+    if (!table) { emit message(tr("Place the cursor inside a table first."), Toast::Info); return; }
+    auto shade = [&](QTextTableCell cell) {
+        QTextTableCellFormat cf = cell.format().toTableCellFormat();
+        cf.setBackground(clear ? QBrush(Qt::NoBrush) : QBrush(color));
+        cell.setFormat(cf);
+    };
+    int firstRow, numRows, firstCol, numCols;
+    if (c.hasSelection()) {
+        c.selectedTableCells(&firstRow, &numRows, &firstCol, &numCols);
+
+        // Keep the remaining existing code here
+        for (int r = firstRow; r < firstRow + numRows; ++r)
+            for (int col = firstCol; col < firstCol + numCols; ++col) shade(table->cellAt(r, col));
+    } else {
+        shade(table->cellAt(c));
+    }
+}
+
+// Custom, themed right-click menu (replaces Qt's default menu).
+void WordDocument::showContextMenu()
+{
+    QMenu menu(this);
+    MenuStyle::apply(&menu);
+    const QTextCursor c = m_edit->textCursor();
+    const bool ro = m_viewMode, sel = c.hasSelection();
+    const FormatState st = formatState();
+    auto add = [&](QMenu *m, const QString &icon, const QString &text, bool enabled, const std::function<void()> &fn, bool checkable = false, bool checked = false) {
+        QAction *a = m->addAction(MenuStyle::icon(icon), text);
+        a->setEnabled(enabled);
+        a->setCheckable(checkable);
+        a->setChecked(checked);
+        connect(a, &QAction::triggered, this, [fn] { fn(); });
+        return a;
+    };
+    add(&menu, QStringLiteral("cut"), tr("Cut\tCtrl+X"), !ro && sel, [this] { m_edit->cut(); });
+    add(&menu, QStringLiteral("copy"), tr("Copy\tCtrl+C"), sel, [this] { m_edit->copy(); });
+    add(&menu, QStringLiteral("paste"), tr("Paste\tCtrl+V"), !ro, [this] { m_edit->paste(); });
+    add(&menu, QStringLiteral("paste-text"), tr("Paste as plain text"), !ro, [this] { pastePlainText(); });
+    add(&menu, QStringLiteral("code"), tr("Copy as Markdown"), true, [this] { copyAsMarkdown(); });
+    menu.addSeparator();
+    add(&menu, QStringLiteral("bold"), tr("Bold\tCtrl+B"), !ro, [this, st] { setBold(!st.bold); }, true, st.bold);
+    add(&menu, QStringLiteral("italic"), tr("Italic\tCtrl+I"), !ro, [this, st] { setItalic(!st.italic); }, true, st.italic);
+    add(&menu, QStringLiteral("underline"), tr("Underline\tCtrl+U"), !ro, [this, st] { setUnderline(!st.underline); }, true, st.underline);
+    add(&menu, QStringLiteral("clear-format"), tr("Clear formatting"), !ro, [this] { clearFormatting(); });
+    menu.addSeparator();
+    add(&menu, QStringLiteral("link"), tr("Insert link…\tCtrl+K"), !ro, [this] { insertLink(); });
+    if (m_edit->currentCharFormat().isAnchor()) add(&menu, QStringLiteral("unlink"), tr("Remove link"), !ro, [this] { removeLink(); });
+
+    if (st.inTable) {
+        QMenu *table = menu.addMenu(MenuStyle::icon(QStringLiteral("table")), tr("Table"));
+        MenuStyle::apply(table);
+        const struct { const char *t, *i; int op; } ops[] = { { "Insert row above", "row-above", 0 }, { "Insert row below", "row-below", 1 }, { "Insert column left", "col-left", 2 },
+            { "Insert column right", "col-right", 3 }, { "Delete row", "row-delete", 4 }, { "Delete column", "col-delete", 5 }, { "Merge cells", "merge-cells", 6 } };
+        for (const auto &o : ops) add(table, QLatin1String(o.i), tr(o.t), !ro, [this, op = o.op] { tableOp(op); });
+    }
+    QMenu *insert = menu.addMenu(MenuStyle::icon(QStringLiteral("plus")), tr("Insert"));
+    MenuStyle::apply(insert);
+    add(insert, QStringLiteral("image"), tr("Picture…"), !ro, [this] { insertImage(); });
+    add(insert, QStringLiteral("page-break"), tr("Page break"), !ro, [this] { insertPageBreak(); });
+    add(insert, QStringLiteral("clock"), tr("Date and time"), !ro, [this] { insertDateTime(); });
+    add(insert, QStringLiteral("hr"), tr("Horizontal line"), !ro, [this] { insertHorizontalRule(); });
+    menu.addSeparator();
+    if (sel && c.selectedText().size() < 120) {
+        const QString q = c.selectedText().simplified();
+        add(&menu, QStringLiteral("find"), tr("Search the web for “%1”").arg(q.left(24) + (q.size() > 24 ? QStringLiteral("…") : QString())), true,
+            [q] { QDesktopServices::openUrl(QUrl(QStringLiteral("https://duckduckgo.com/?q=") + QString::fromUtf8(QUrl::toPercentEncoding(q)))); });
+    }
+    add(&menu, QStringLiteral("find"), tr("Find and replace…\tCtrl+H"), true, [this] { m_find->open(true); });
+    add(&menu, QStringLiteral("align-justify"), tr("Select all\tCtrl+A"), true, [this] { m_edit->selectAll(); });
+    menu.exec(QCursor::pos()); // QCursor::pos() because the editor lives inside a graphics proxy
 }

@@ -23,6 +23,7 @@ bool write(const QTextDocument *src, const PageSetup &ps, const QString &path, Q
 
     const QSizeF content = ps.contentSizePx();
     const QMarginsF m = ps.marginsPx();
+    doc->setDocumentMargin(0); // margins are applied by the page setup, not by the document
     doc->documentLayout()->setPaintDevice(&pdf);
     doc->setPageSize(content);
 

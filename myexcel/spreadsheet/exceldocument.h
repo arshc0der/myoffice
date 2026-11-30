@@ -82,6 +82,7 @@ public:
     void setRowHeightDialog();
     void addConditionalRule(int kind); // 0 greater, 1 less, 2 equal, 3 text contains
     void clearConditionalRules();
+    void showContextMenu();
 
 private:
     struct Page {

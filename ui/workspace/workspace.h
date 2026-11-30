@@ -50,6 +50,8 @@ public:
     void newDocument();
     void openFile(const QString &path, bool viewMode);
     bool requestCloseAll();
+    void setFocusMode(bool on);   // hides tabs, ribbon and status bar for distraction-free work
+    bool focusMode() const { return m_focusMode; }
 
 signals:
     void allDocumentsClosed();
@@ -82,4 +84,5 @@ private:
     FadeStack *m_stack;
     ViewBanner *m_banner;
     bool m_closingAll = false;
+    bool m_focusMode = false;
 };

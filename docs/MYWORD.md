@@ -81,3 +81,18 @@ Plain text, Markdown (`QTextDocument::toMarkdown/setMarkdown`) and ODT (`QTextDo
 ## Text tools (0.6)
 
 `WordDocument` additions: `setVerticalAlign(0|1|2)` (normal / superscript / subscript), `setCapitalization(QFont::Capitalization)` (uses `QTextCharFormat::setFontCapitalization`, so text is not rewritten), `insertDateTime()`, `insertHorizontalRule()`, `pastePlainText()` and `formatPainter()` (first call stores `currentCharFormat()`, second call merges it into the selection or the word under the cursor).
+
+## Page margins (how they work)
+
+`PageView` hosts a `PageEdit` (a `QTextEdit` subclass that exposes the protected `setViewportMargins`). The edit widget is always the full page width; the four viewport margins shrink only the text area, so left/right/top/bottom margins are exact. `QTextDocument::documentMargin` is forced to 0 (it defaults to 4 px) and `PdfExport` does the same, so the editor and the PDF agree. Layout → Margins offers presets and **Custom margins…** (cm, validated so at least 3 cm of text area remains). The margin values live in `PageSetup` and are written to DOCX `w:pgMar`.
+
+## Writing aids (not in Microsoft Word)
+
+| Feature | Where | Implementation |
+|---|---|---|
+| Typewriter mode | View → Writing aids | `PageView::setTypewriter()`: `ensureCursorVisible()` calls `centerOn()` so the caret line stays centred |
+| Focus mode (F11) | View → Writing aids | `Workspace::setFocusMode()` hides tabs, ribbon and status bar |
+| Word goal | Review → Goals | Stored in `QSettings("word/goal")`; status bar shows `n / goal words (xx%)` and reading time |
+| Copy as Markdown | Home → Text tools, context menu | `QTextDocumentFragment` → temporary `QTextDocument::toMarkdown()` → clipboard |
+| Paragraph / table-cell shading | Layout → Shading | `QTextBlockFormat::setBackground`, `QTextTableCellFormat::setBackground` (multi-cell selections supported) |
+| Symbols | Insert → Text → Symbol | 28 common symbols inserted as text |

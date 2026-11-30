@@ -12,6 +12,17 @@
 
 #include "core/thememanager.h"
 
+namespace {
+// QAbstractScrollArea::setViewportMargins is protected; this thin subclass exposes it. Viewport margins shrink the
+// text area on all four sides while the widget keeps the full page size, which is exactly what page margins need.
+class PageEdit : public QTextEdit
+{
+public:
+    using QTextEdit::QTextEdit;
+    void setPageMargins(int l, int t, int r, int b) { setViewportMargins(l, t, r, b); }
+};
+}
+
 PageView::PageView(QWidget *parent) : QGraphicsView(parent)
 {
     setScene(new QGraphicsScene(this));
@@ -22,7 +33,8 @@ PageView::PageView(QWidget *parent) : QGraphicsView(parent)
     setTransformationAnchor(QGraphicsView::AnchorViewCenter);
     setAccessibleName(tr("Document page"));
 
-    m_edit = new QTextEdit;
+    m_edit = new PageEdit;
+    m_edit->document()->setDocumentMargin(0); // page margins come only from the page setup
     m_edit->setFrameStyle(QFrame::NoFrame);
     m_edit->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_edit->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -55,12 +67,7 @@ void PageView::relayout()
     m_inLayout = true;
     const QSizeF page = m_ps.pageSizePx();
     const QMarginsF m = m_ps.marginsPx();
-    m_edit->setContentsMargins(
-        qRound(m.left()),
-        qRound(m.top()),
-        qRound(m.right()),
-        qRound(m.bottom())
-        );
+    static_cast<PageEdit *>(m_edit)->setPageMargins(qRound(m.left()), qRound(m.top()), qRound(m.right()), qRound(m.bottom()));
     const int w = qRound(page.width());
     m_edit->setFixedWidth(w);
     m_edit->document()->setTextWidth(page.width() - m.left() - m.right());
@@ -104,7 +111,9 @@ void PageView::ensureCursorVisible()
 {
     const QRect cr = m_edit->cursorRect();
     const QPoint tl = m_edit->viewport()->mapTo(m_edit, cr.topLeft());
-    ensureVisible(m_proxy->mapToScene(QRectF(tl, QSizeF(cr.size()))).boundingRect(), 24, 80);
+    const QRectF sr = m_proxy->mapToScene(QRectF(tl, QSizeF(cr.size()))).boundingRect();
+    if (m_typewriter) { centerOn(QPointF(mapToScene(viewport()->rect().center()).x(), sr.center().y())); return; }
+    ensureVisible(sr, 24, 80);
 }
 
 void PageView::focusEditor()

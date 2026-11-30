@@ -226,3 +226,17 @@ bool Workspace::requestCloseAll()
     m_closingAll = false;
     return ok;
 }
+
+void Workspace::setFocusMode(bool on)
+{
+    m_focusMode = on;
+    m_tabs->setVisible(!on);
+    m_ribbon->setVisible(!on);
+    m_status->setVisible(!on);
+    if (on) {
+        m_banner->hide();
+        Toast::show(this, tr("Focus mode — press F11 to return."), Toast::Info, 2800);
+    } else {
+        updateBanner();
+    }
+}

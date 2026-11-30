@@ -105,3 +105,9 @@ They are plain functions (no `Q_OBJECT`); change the repository URL in one place
 ## Command search
 
 `CommandSearch` (`ui/widgets/commandsearch.*`) is a `QLineEdit` with a `QCompleter` (contains-match, case-insensitive). `Workspace` places it in the ribbon corner and binds `Alt+Q`. On focus it rebuilds its list from `host->actions()` — every action created with `Workspace::makeAction()` — using the action text with line breaks and `&` removed; disabled actions are skipped. Choosing an entry triggers the action after the popup closes. Commands that exist only inside menus are not searchable unless they are also registered through `makeAction`.
+
+## Menus (`ui/widgets/menustyle.*`)
+
+`MenuStyle::apply(QMenu*)` gives a menu rounded corners (frameless + translucent window), theme colours, icon/indicator spacing and re-applies the style when the theme changes; it is idempotent. `RibbonButton::setMenu()` calls it, so every ribbon drop-down is styled automatically. For right-click menus build a `QMenu` on the stack, call `MenuStyle::apply(&menu)`, add actions with `MenuStyle::icon("name")` and `exec(QCursor::pos())` (use `QCursor::pos()` because MyWord's editor lives in a graphics proxy where `mapToGlobal` is unreliable). Submenus must be styled too: `MenuStyle::apply(sub)`.
+
+Each app wires its menu with `setContextMenuPolicy(Qt::CustomContextMenu)`: `WordDocument::showContextMenu()`, `ExcelDocument::showContextMenu()`, `PptDocument::showObjectMenu()` / `showSlideMenu()`. Menu items use `\t` to show a shortcut hint (`"Cut\tCtrl+X"`).
